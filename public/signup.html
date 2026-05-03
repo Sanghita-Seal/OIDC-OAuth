@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Create Account</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <style>
+    body {
+      background: radial-gradient(circle at 20% 20%, rgba(249,168,212,0.14), transparent 40%),
+                  radial-gradient(circle at 80% 80%, rgba(244,114,182,0.12), transparent 40%),
+                  #0f0a0d;
+      color: #fdf2f8;
+      font-family: Inter, system-ui, sans-serif;
+    }
+
+    .card {
+      background: rgba(24, 12, 18, 0.85);
+      border: 1px solid rgba(249,168,212,0.28);
+      backdrop-filter: blur(12px);
+      box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+    }
+
+    input {
+      background: #090508 !important;
+      border: 1px solid rgba(249,168,212,0.35) !important;
+      color: #fdf2f8 !important;
+    }
+
+    input:focus {
+      border-color: #f9a8d4 !important;
+      box-shadow: 0 0 0 2px rgba(249,168,212,0.4);
+    }
+
+    button {
+      background: #f9a8d4 !important;
+      color: #3b001f !important;
+      font-weight: 600;
+    }
+
+    button:hover {
+      background: #f472b6 !important;
+    }
+  </style>
+</head>
+
+<body class="min-h-screen flex items-center justify-center px-4">
+
+  <main class="w-full max-w-md">
+
+    <!-- Brand -->
+    <div class="text-center mb-6">
+      <h1 class="text-xl font-semibold">Sanghita's OIDC & OAuth</h1>
+      <p class="text-xs text-pink-200/80 mt-1">
+        Secure account creation
+      </p>
+    </div>
+
+    <!-- Card -->
+    <div class="card rounded-2xl p-6">
+
+      <!-- Context -->
+      <div id="client-meta"
+        class="mb-4 text-xs text-pink-100/80 bg-black/30 p-3 rounded-lg border border-pink-400/25">
+      </div>
+
+      <!-- Micro Instruction -->
+      <p class="text-xs text-pink-300/90 mb-5 text-center">
+        Create your account to continue securely
+      </p>
+
+      <!-- Form -->
+      <form id="signup-form" class="space-y-4">
+
+        <div>
+          <label class="text-xs text-pink-300/80">Full name</label>
+          <input id="name" name="name" type="text" required
+            class="w-full mt-1 px-4 py-2.5 rounded-lg text-sm outline-none"
+            placeholder="Your name">
+        </div>
+
+        <div>
+          <label class="text-xs text-pink-300/80">Email</label>
+          <input id="email" name="email" type="email" required
+            class="w-full mt-1 px-4 py-2.5 rounded-lg text-sm outline-none"
+            placeholder="you@example.com">
+        </div>
+
+        <div>
+          <label class="text-xs text-pink-300/80">Password</label>
+          <input id="password" name="password" type="password" required
+            class="w-full mt-1 px-4 py-2.5 rounded-lg text-sm outline-none"
+            placeholder="Create a secure password">
+        </div>
+
+        <!-- CTA -->
+        <button id="submit-button" type="submit"
+          class="w-full py-2.5 rounded-lg text-sm font-medium">
+          Create account & continue
+        </button>
+
+      </form>
+
+      <!-- Status -->
+      <div id="status" class="mt-4 hidden rounded-lg border px-4 py-2 text-xs"></div>
+
+      <!-- Divider -->
+      <div class="my-5 border-t border-pink-400/25"></div>
+
+      <!-- Footer -->
+      <p class="text-xs text-pink-200/80 text-center">
+        Already have an account?
+        <a class="text-pink-300 underline" id="signin-link" href="/api/auth/signin">
+          Sign in
+        </a>
+      </p>
+
+      <!-- Trust -->
+      <p class="mt-4 text-[10px] text-pink-200/50 text-center">
+        🔒 Secure authentication • Your data is encrypted
+      </p>
+
+    </div>
+
+  </main>
+
+  <!-- JS untouched -->
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const clientId = params.get("client_id");
+    const redirectUri = params.get("redirect_uri");
+    const state = params.get("state");
+    const form = document.getElementById("signup-form");
+    const statusBox = document.getElementById("status");
+    const submitButton = document.getElementById("submit-button");
+    const clientMeta = document.getElementById("client-meta");
+    const signinLink = document.getElementById("signin-link");
+
+    const setStatus = (message, type) => {
+        statusBox.textContent = message;
+        statusBox.className = "mt-4 rounded-lg border px-4 py-2 text-xs";
+        statusBox.classList.remove("hidden");
+
+        if (type === "error") {
+            statusBox.classList.add("border-rose-400/30", "bg-rose-400/10", "text-rose-100");
+            return;
+        }
+
+        statusBox.classList.add("border-pink-400/30", "bg-pink-400/10", "text-pink-100");
+    };
+
+    if (clientId) {
+        clientMeta.innerHTML = `<p><strong>Client ID:</strong> ${clientId}</p>
+        <p class="mt-1"><strong>Redirect:</strong> ${redirectUri || "Default redirect will be used"}</p>`;
+        signinLink.href = `/api/auth/signin${window.location.search}`;
+    } else {
+        clientMeta.innerHTML = `<p class="text-rose-300">Missing client_id</p>
+        <p class="mt-1">Access via a registered client</p>`;
+        submitButton.disabled = true;
+        submitButton.classList.add("opacity-50", "cursor-not-allowed");
+    }
+
+    form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        setStatus("Creating user...", "info");
+
+        const payload = {
+            name: form.name.value,
+            email: form.email.value,
+            password: form.password.value,
+            clientId,
+            redirectUri: redirectUri || undefined,
+            state: state || undefined
+        };
+
+        try {
+            const response = await fetch(window.location.pathname, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify(payload)
+            });
+            const result = await response.json();
+
+            if (!response.ok || !result.success) {
+                throw new Error(result.message || "Signup failed");
+            }
+
+            setStatus("Redirecting...", "info");
+            console.log("signup response:", result);
+            const redirectTo = (result && result.data && result.data.redirectTo)
+              ? result.data.redirectTo
+              : `/api/auth/signin${window.location.search ? `?${window.location.search}` : ""}`;
+            
+            setTimeout(() => {
+              window.location.href = redirectTo;
+            }, 700);
+        } catch (error) {
+            setStatus(error.message || "Signup failed", "error");
+        }
+    });
+  </script>
+
+</body>
+</html>

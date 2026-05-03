@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Signin</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <style>
+    body {
+      background: radial-gradient(circle at 20% 20%, rgba(74,222,128,0.12), transparent 40%),
+                  radial-gradient(circle at 80% 80%, rgba(34,197,94,0.10), transparent 40%),
+                  #0a0f0c;
+      color: #ecfdf5;
+      font-family: Inter, system-ui, sans-serif;
+    }
+
+    .card {
+      background: rgba(15, 23, 18, 0.85);
+      border: 1px solid rgba(74,222,128,0.25);
+      backdrop-filter: blur(12px);
+      box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+    }
+
+    input {
+      background: #060b08 !important;
+      border: 1px solid rgba(74,222,128,0.3) !important;
+    }
+
+    input:focus {
+      border-color: #4ade80 !important;
+      box-shadow: 0 0 0 2px rgba(74,222,128,0.35);
+    }
+
+    button {
+      background: #4ade80 !important;
+      color: #022c22 !important;
+    }
+
+    button:hover {
+      background: #22c55e !important;
+    }
+  </style>
+</head>
+
+<body class="min-h-screen flex items-center justify-center px-4">
+
+  <main class="w-full max-w-md">
+
+    <!-- Brand -->
+    <div class="text-center mb-6">
+      <h1 class="text-xl font-semibold">Sanghita's OIDC & OAuth</h1>
+      <p class="text-xs text-green-200/80 mt-1">
+        Secure sign-in
+      </p>
+    </div>
+
+    <!-- Card -->
+    <div class="card rounded-2xl p-6">
+
+      <!-- Context -->
+      <div id="client-meta"
+        class="mb-4 text-xs text-green-100/80 bg-black/30 p-3 rounded-lg border border-green-400/20">
+      </div>
+
+      <!-- Micro Instruction -->
+      <p class="text-xs text-green-300/90 mb-5 text-center">
+        Sign in to continue to your application
+      </p>
+
+      <!-- Form -->
+      <form id="signin-form" class="space-y-4">
+
+        <div>
+          <label class="text-xs text-green-300/80">Email</label>
+          <input id="email" name="email" type="email" required
+            class="w-full mt-1 px-4 py-2.5 rounded-lg text-sm outline-none"
+            placeholder="you@example.com">
+        </div>
+
+        <div>
+          <label class="text-xs text-green-300/80">Password</label>
+          <input id="password" name="password" type="password" required
+            class="w-full mt-1 px-4 py-2.5 rounded-lg text-sm outline-none"
+            placeholder="Enter your password">
+        </div>
+
+        <!-- CTA -->
+        <button id="submit-button" type="submit"
+          class="w-full py-2.5 rounded-lg text-sm font-medium">
+          Continue
+        </button>
+
+      </form>
+
+      <!-- Status -->
+      <div id="status" class="mt-4 hidden rounded-lg border px-4 py-2 text-xs"></div>
+
+      <!-- Divider -->
+      <div class="my-5 border-t border-green-400/20"></div>
+
+      <!-- Footer -->
+      <p class="text-xs text-green-200/80 text-center">
+        Don’t have an account?
+        <a class="text-green-300 underline" id="signup-link" href="/api/auth/signup">
+          Create one
+        </a>
+      </p>
+
+      <!-- Trust -->
+      <p class="mt-4 text-[10px] text-green-200/50 text-center">
+        🔒 Secure authentication • Your data is encrypted
+      </p>
+
+    </div>
+
+  </main>
+
+  <!-- JS untouched -->
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const clientId = params.get("client_id");
+    const redirectUri = params.get("redirect_uri");
+    const state = params.get("state");
+    const form = document.getElementById("signin-form");
+    const statusBox = document.getElementById("status");
+    const submitButton = document.getElementById("submit-button");
+    const clientMeta = document.getElementById("client-meta");
+    const signupLink = document.getElementById("signup-link");
+
+    const setStatus = (message, type) => {
+        statusBox.textContent = message;
+        statusBox.className = "mt-4 rounded-lg border px-4 py-2 text-xs";
+        statusBox.classList.remove("hidden");
+
+        if (type === "error") {
+            statusBox.classList.add("border-red-400/30", "bg-red-400/10", "text-red-200");
+            return;
+        }
+
+        statusBox.classList.add("border-green-400/30", "bg-green-400/10", "text-green-100");
+    };
+
+    if (clientId) {
+        clientMeta.innerHTML = `<p><strong>Client ID:</strong> ${clientId}</p>
+        <p class="mt-1"><strong>Redirect:</strong> ${redirectUri || "Default redirect will be used"}</p>`;
+        signupLink.href = `/api/auth/signup${window.location.search}`;
+    } else {
+        clientMeta.innerHTML = `<p class="text-red-300">Missing client_id</p>
+        <p class="mt-1">Access via a registered client</p>`;
+        submitButton.disabled = true;
+        submitButton.classList.add("opacity-50", "cursor-not-allowed");
+    }
+
+    form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        setStatus("Signing in...", "info");
+
+        const payload = {
+            email: form.email.value,
+            password: form.password.value,
+            clientId,
+            redirectUri: redirectUri || undefined,
+            state: state || undefined
+        };
+
+        try {
+            const response = await fetch(window.location.pathname, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify(payload)
+            });
+
+            const result = await response.json();
+
+            if (!response.ok || !result.success) {
+                throw new Error(result.message || "Signin failed");
+            }
+
+            setStatus("Redirecting...", "info");
+
+            window.location.href = `${result.data.redirectTo}`;
+
+        } catch (error) {
+            setStatus(error.message || "Signin failed", "error");
+        }
+    });
+  </script>
+
+</body>
+</html>
